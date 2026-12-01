@@ -1,8 +1,8 @@
 {
   "name": "renderer-host",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "What a page needs to host a renderer tile (Clips, the MUXL video renderer): pinned loading, the answers to its requests with every file checked, and S2PA signatures. Shared by Raku and the thunderbird.cafe blog.",
+  "description": "What a page needs to host a renderer tile (Clips, the MUXL video renderer): pinned loading, the answers to its requests with every file checked, S2PA signatures, and a whole video player for pages that aren't Raku. Shared by Raku and the thunderbird.cafe blog.",
   "type": "module",
   "exports": {
     ".": "./src/index.js",
@@ -12,9 +12,15 @@
     "./s2pa.js": "./src/s2pa.js",
     "./s2pa-check.js": "./src/s2pa-check.js",
     "./clips.js": "./src/clips.js",
-    "./net.js": "./src/net.js"
+    "./net.js": "./src/net.js",
+    "./resolver.js": "./src/resolver.js",
+    "./files.js": "./src/files.js",
+    "./session.js": "./src/session.js",
+    "./player.js": "./src/player.js"
   },
-  "files": ["src"],
+  "files": [
+    "src"
+  ],
   "scripts": {
     "test": "node --test test/*.test.mjs"
   },

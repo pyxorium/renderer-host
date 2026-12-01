@@ -5,7 +5,7 @@
 //
 // The talk is the tiles spec's data protocol (tp-data, https://dasl.ing/tp-data.html):
 //   tile → host   tiles-protocol-up-data-ready                 (its listen(): ready for the record)
-//   host → tile   tiles-protocol-down-data-payload  { uri, cid, did, handle, collection, rkey, value }
+//   host → tile   tiles-protocol-down-data-payload  { uri, cid, did, handle, collection, rkey, value, host? }  (host: { name })
 //   tile → host   tiles-protocol-up-data-payload    { picture: "<blob cid>", from: "at://…" }
 //   host → tile   tiles-protocol-down-data-payload  { gotPicture, from, type, bytes }  or  { gotPicture, from, error }
 //   tile → host   tiles-protocol-up-data-payload    { piece: "<blob cid>", from: "at://…" }                 (videos)
@@ -31,9 +31,15 @@ export const DOWN = 'tiles-protocol-down-data-payload';
 export const HOST_LIMITS = Object.freeze({ openMaxChars: 600, gapMs: 1000, getMax: 20, pictureMaxBytes: 1024 * 1024,
   pieceMaxBytes: 2 * 1024 * 1024, pieceMs: 60 * 1000, pieceLoadBytes: 500 * 1024 * 1024, linkMax: 10 });
 
-/** What a host hands a renderer: the record as stored, and where it came from. The same shape for every kind. */
-export function recordPayload({ did, handle = null, collection, rkey, cid, value }) {
-  return { uri: `at://${did}/${collection}/${rkey}`, cid: typeof cid === 'string' ? cid : null, did, handle: handle || null, collection, rkey, value };
+/**
+ * What a host hands a renderer: the record as stored, and where it came from. The same shape for every kind. `host`
+ * (optional, 0.2.0; claude/renderer-host-module-plan.md, RH13): the host's own name, sent as host: { name } (Clips says
+ * "checked by <name>"); left out when not given, as Raku 0.1.0 sends it.
+ */
+export function recordPayload({ did, handle = null, collection, rkey, cid, value, host = null }) {
+  const p = { uri: `at://${did}/${collection}/${rkey}`, cid: typeof cid === 'string' ? cid : null, did, handle: handle || null, collection, rkey, value };
+  if (typeof host === 'string' && host) p.host = { name: host };
+  return p;
 }
 
 /** How many records (and pictures) one renderer may have the host fetch: at most `max`, counted per load. */

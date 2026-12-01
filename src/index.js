@@ -7,3 +7,7 @@ export * from './s2pa.js';
 export { checkS2paPiece, didKeyFromPubkey, keyListedAt } from './s2pa-check.js';
 export * from './clips.js';
 export * from './net.js';
+export * from './resolver.js';
+export * from './files.js';
+export * from './session.js';
+export * from './player.js';

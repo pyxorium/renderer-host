@@ -133,6 +133,8 @@ test('what a renderer is handed: the record as stored and where it came from', (
   assert.deepEqual(recordPayload({ did: 'did:plc:x', collection: 'c.d', rkey: 'k', cid: 'bafyreix', value: { a: 1 } }),
     { uri: 'at://did:plc:x/c.d/k', cid: 'bafyreix', did: 'did:plc:x', handle: null, collection: 'c.d', rkey: 'k', value: { a: 1 } });
   assert.equal(recordPayload({ did: 'did:plc:x', handle: 'a.b', collection: 'c.d', rkey: 'k', cid: 5, value: {} }).cid, null);
+  assert.deepEqual(recordPayload({ did: 'did:plc:x', collection: 'c.d', rkey: 'k', cid: 'bafyreix', value: {}, host: 'thunderbird.cafe' }).host, { name: 'thunderbird.cafe' }, 'the host\'s own name (RH13)');
+  assert.equal('host' in recordPayload({ did: 'did:plc:x', collection: 'c.d', rkey: 'k', cid: 'bafyreix', value: {} }), false, 'left out when not given (as Raku 0.1.0)');
 });
 
 test('pictures are told by their bytes; SVG is recognised (and refused by PICTURE_TYPES)', () => {

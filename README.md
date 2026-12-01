@@ -24,6 +24,14 @@ play the same videos with the same checks: the thunderbird.cafe blog first, late
   over, its signature is checked (ES256K with [`@noble/curves`](https://github.com/paulmillr/noble-curves)), and the
   signer's key must have been listed in its DID document when the record was made (its PLC history). The answer goes in
   a second message (`{ pieceSigned }`), so a slow plc.directory never holds a piece back.
+- **`player.js`** (0.2.0): a whole video player for a page that isn't Raku: `mountClipsPlayer(element, { uri, mothership,
+  resolver, files })` looks up the record, loads Clips at its pinned version through the page's tile loader
+  (`addClipsLoader` puts the pinned loader on it, before any other), hands Clips the record and answers its requests
+  (`session.js`). Under the video: "✓ Record played here via Clips, an embedded web tile. Open the record in Raku ↗". A
+  link from Credits opens a plain box first: "This video asks to open a link from its record: …", the address, Open and
+  Cancel (`createLinkBox`).
+- **`resolver.js`, `files.js`** (0.2.0): account lookups (handle, DID document, a record, the checked handle, a
+  did:plc's history) and a kept-files store, for pages without their own (Raku has its own).
 - **`net.js`**: careful fetching from strangers' servers: https only, public hosts only, no cookies or referrer, a time
   and a size limit on every request.
 
@@ -41,8 +49,19 @@ From another project's `package.json`, pinned by tag:
 ```
 
 ```js
-import { createPinnedLoader, createAnswers, CLIPS, readPieceRequest, readPictureRequest, readLinkRequest } from 'renderer-host';
+import { TileMothership, Tile } from '@dasl/tile-loader';
+import { addClipsLoader, mountClipsPlayer, createResolver, createFileStore } from 'renderer-host';
+
+const mothership = new TileMothership({ loadDomain: 'load.tiles.lexicographer.space' });
+mothership.init();
+const resolver = createResolver();
+addClipsLoader(mothership, { Tile, resolver });   // first: the pinned loader
+// mothership.addLoader(…the page's other tile loader…);
+mountClipsPlayer(document.getElementById('video'), { uri: 'at://…/cafe.thunderbird.video.track/…', mothership, resolver, files: createFileStore() });
 ```
+
+A page's security policy needs `connect-src https:` (the record's account server, plc.directory) and frames from the
+tile loading server.
 
 ## Tests
 
@@ -50,10 +69,17 @@ import { createPinnedLoader, createAnswers, CLIPS, readPieceRequest, readPicture
 npm test
 ```
 
+`test/browser/check_player.py`: the player on a plain page through a replica of the tile loading server and the real
+Clips (its usage is at the top of the file).
+
 Node 22 or later. The S2PA tests use one real signed second of "Doodle-Oop" (NOLA Central All-Stars, Central Jazz 2018)
 and thunderbirdwine.bsky.social's PLC history as of Nov 30 2026 (`test/fixtures/s2pa/`).
 
 ## Versions
 
+- **0.2.0** (Dec 2026): the player for pages that aren't Raku (`player.js`, `session.js`), the caption line and the
+  plain link box, `resolver.js`, `files.js`; a page may give its own name (`hostName`, sent as `host: { name }`), which
+  Clips uses where it says who checked or fetched; Clips pinned at `3n3mocoaxjf2m` (the version that reads that name).
+  Raku stays on 0.1.0 (and its Clips) until it needs something new.
 - **0.1.0** (Dec 2026): moved out of Raku: pinned loading, the picture, piece and link answers, S2PA signatures, careful
   fetching; Clips pinned at `3n3l3vhqeqs2f`.
