@@ -20,6 +20,13 @@ play the same videos with the same checks: the thunderbird.cafe blog first, late
 - **`answers.js`**: the answers to those requests (`createAnswers`). Each piece is fetched from the record's own account
   server and checked against its CID before it's handed over; a picture must be a PNG, JPEG, WebP or GIF by its bytes;
   a link is only shown to the viewer, never opened by the tile, and only if the record lists it.
+- **`other-source.js`** (0.3.0, a lab option, off by default): another server holding copies of a video's pieces.
+  `createAnswers({ …, other: { base: 'https://…' } })` asks `${base}/pieces/<cid>` first for each piece and the record's
+  own server as fallback: at once when the other server hasn't got it or fails, after 1.5 s without an answer started
+  (both then race; the first copy that passes its CID check is handed on), and when its copy fails the CID check. Every
+  piece is still checked against the record's CID, wherever it came from. A line per piece goes to the console (second,
+  track, source, time, the check; when and why the record's server was asked), and a summary once every one-second
+  piece has been answered (`pieceLog().summary()`). Without `other`, nothing changes. (Round A of mixed sources.)
 - **`s2pa.js`, `s2pa-check.js`**: signed videos ([S2PA](https://dasl.ing/s2pa.html)). After a one-second piece is handed
   over, its signature is checked (ES256K with [`@noble/curves`](https://github.com/paulmillr/noble-curves)), and the
   signer's key must have been listed in its DID document when the record was made (its PLC history). The answer goes in
@@ -44,7 +51,7 @@ From another project's `package.json`, pinned by tag:
 
 ```json
 "dependencies": {
-  "renderer-host": "github:pyxorium/renderer-host#v0.1.0"
+  "renderer-host": "github:pyxorium/renderer-host#v0.3.0"
 }
 ```
 
@@ -77,9 +84,13 @@ and thunderbirdwine.bsky.social's PLC history as of Nov 30 2026 (`test/fixtures/
 
 ## Versions
 
+- **0.3.0** (Dec 2026): the other source for a video's pieces (`other-source.js`, `createAnswers`' `other`), off by
+  default, with its console log; for Raku's lab setting (Round A of mixed sources). Clips' pin unchanged
+  (`3n3mocoaxjf2m`). The blog stays on 0.2.0.
+
 - **0.2.0** (Dec 2026): the player for pages that aren't Raku (`player.js`, `session.js`), the caption line and the
   plain link box, `resolver.js`, `files.js`; a page may give its own name (`hostName`, sent as `host: { name }`), which
   Clips uses where it says who checked or fetched; Clips pinned at `3n3mocoaxjf2m` (the version that reads that name).
-  Raku stays on 0.1.0 (and its Clips) until it needs something new.
+  Raku moved to 0.2.0 on Dec 3.
 - **0.1.0** (Dec 2026): moved out of Raku: pinned loading, the picture, piece and link answers, S2PA signatures, careful
   fetching; Clips pinned at `3n3l3vhqeqs2f`.
