@@ -27,6 +27,12 @@ play the same videos with the same checks: the thunderbird.cafe blog first, late
   piece is still checked against the record's CID, wherever it came from. A line per piece goes to the console (second,
   track, source, time, the check; when and why the record's server was asked), and a summary once every one-second
   piece has been answered (`pieceLog().summary()`). Without `other`, nothing changes. (Round A of mixed sources.)
+- **Where each piece came from** (0.4.0, Round B of mixed sources): every `{ gotPiece, bytes }` answer carries
+  `source: { name, kind }`: kind `pds` with the record's account's checked handle ("pyxorium.com's PDS"; the server's
+  host name when the handle doesn't check or takes longer than `nameMs`, 1.5 s; looked up once per account, so every
+  piece of a video carries the same name), or kind `other` with the other source's host name ("muxl-pieces-lab.fly.dev";
+  `other.name` to give another). Clips draws its source line from it when a video's pieces came from more than one
+  place, and lists each source in Credits. Errors carry none.
 - **`s2pa.js`, `s2pa-check.js`**: signed videos ([S2PA](https://dasl.ing/s2pa.html)). After a one-second piece is handed
   over, its signature is checked (ES256K with [`@noble/curves`](https://github.com/paulmillr/noble-curves)), and the
   signer's key must have been listed in its DID document when the record was made (its PLC history). The answer goes in
@@ -51,7 +57,7 @@ From another project's `package.json`, pinned by tag:
 
 ```json
 "dependencies": {
-  "renderer-host": "github:pyxorium/renderer-host#v0.3.0"
+  "renderer-host": "github:pyxorium/renderer-host#v0.4.0"
 }
 ```
 
@@ -84,6 +90,10 @@ and thunderbirdwine.bsky.social's PLC history as of Nov 30 2026 (`test/fixtures/
 
 ## Versions
 
+- **0.4.0** (Dec 2026): each piece answer names its source (`source: { name, kind }`; `sourceName`), for Clips' source
+  line and Credits' Sources box (Round B of mixed sources); Clips pinned at `3n3ua655ynj2x` (the version that draws
+  them; `3n3mocoaxjf2m` kept). Raku moves to 0.4.0; the blog stays on 0.2.0 (its player has no other source, so its
+  pieces never mix).
 - **0.3.0** (Dec 2026): the other source for a video's pieces (`other-source.js`, `createAnswers`' `other`), off by
   default, with its console log; for Raku's lab setting (Round A of mixed sources). Clips' pin unchanged
   (`3n3mocoaxjf2m`). The blog stays on 0.2.0.

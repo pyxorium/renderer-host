@@ -1,6 +1,6 @@
 {
   "name": "renderer-host",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "description": "What a page needs to host a renderer tile (Clips, the MUXL video renderer): pinned loading, the answers to its requests with every file checked, S2PA signatures, and a whole video player for pages that aren't Raku. Shared by Raku and the thunderbird.cafe blog.",
   "type": "module",

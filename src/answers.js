@@ -19,7 +19,10 @@
 //               it first, the PDS as fallback (other-source.js: missing or failing at once, not started within raceMs,
 //               a copy that fails its CID check), with a line per piece in the console (other.log, the console by
 //               default) and a summary once every one-second piece has been answered (other.onSummary(text) too).
-//               Optional: raceMs (1500), fileMs, fetchImpl, now. Without it, nothing here changes.
+//               Optional: raceMs (1500), fileMs, fetchImpl, now, name (shown in Clips' Credits; the address's host
+//               name by default). Without it, nothing here changes.
+//     nameMs    how long a piece waits for the PDS's name (its account's checked handle) before using the server's host
+//               name instead: 1500 ms; looked up once per account, so every piece carries the same name.
 //   → { picture(req), piece(req), link(req), gets, gate, seen, pieces, links, pieceLog() (null until a piece is asked for) }
 //
 // picture: one blob listed in a record already handed to the renderer in this load, fetched from that record's account's
@@ -28,10 +31,14 @@
 //   not-found. It counts against the same allowance as a record read (gets).
 // piece: one media file the record lists in its muxl section (index.json, the header, an init, a one-second piece),
 //   fetched from that record's account's own server through the host's file store, at most limits.pieceMaxBytes, and the
-//   very file the record names (its CID checked); answered { gotPiece, from, bytes } (handed over, not copied) or
+//   very file the record names (its CID checked); answered { gotPiece, from, bytes, source } (handed over, not copied) or
 //   { gotPiece, from, error } with error one of not-allowed, too-big, too-many, changed, not-found. The bytes count
 //   against the allowance per load (limits.pieceLoadBytes). A one-second piece is then followed by
 //   { pieceSigned, from, signed }: its S2PA signature (s2pa.js).
+//   source (0.4.0, Round B of mixed sources, claude/muxl-mixed-sources-notes.md, MX13 to MX16): where those bytes came
+//   from, { name, kind }: kind 'pds' (name: "<handle>'s PDS", e.g. "pyxorium.com's PDS", or the server's host name when
+//   the handle doesn't check) or 'other' (the other source's name, e.g. "muxl-pieces-lab.fly.dev"). Sent with every
+//   piece, so Clips can tell when a video's pieces came from more than one place (it then draws its source line).
 // link: one of the https links the record lists (its `links`), exactly as written there, handed to showLink (a tile can't
 //   open pages itself: the loader's containment). At most limits.linkMax per load; anything else is ignored.
 
@@ -45,7 +52,8 @@ import { otherBase, mixedPiece, createPieceLog } from './other-source.js';
 export function createAnswers({ given, post, begin = () => () => true, files, resolver, showLink = () => {}, limits = HOST_LIMITS,
   gets = createGetBudget({ max: limits.getMax }), gate = createOpenGate({ gapMs: limits.gapMs }),
   seen = new Map([[given.uri, { did: given.did, value: given.value }]]),
-  pieces = createPieceBudget({ bytes: limits.pieceLoadBytes }), links = createGetBudget({ max: limits.linkMax }), other = null }) {
+  pieces = createPieceBudget({ bytes: limits.pieceLoadBytes }), links = createGetBudget({ max: limits.linkMax }), other = null,
+  nameMs = 1500 }) {
 
   // The other source, when the host turned it on (a bad address turns it off, with a word in the console).
   let mixed = null;
@@ -53,6 +61,25 @@ export function createAnswers({ given, post, begin = () => () => true, files, re
     try { mixed = { ...other, base: otherBase(other.base) }; } catch (err) {
       try { (other.log || globalThis.console).log(`[pieces] other source not used: ${err.message}`); } catch { /* ignore */ }
     }
+  }
+  const otherSource = mixed ? { name: sourceName(mixed.name) || new URL(mixed.base).host, kind: 'other' } : null;
+
+  // The PDS's name for the source field: looked up once per account (its checked handle, waited for at most nameMs,
+  // else the server's host name), so every piece of a video carries the same name.
+  const pdsNames = new Map();
+  function pdsSource(did, pds) {
+    if (!pdsNames.has(did)) {
+      const host = (() => { try { return new URL(pds).host; } catch { return 'the PDS'; } })();
+      const handle = typeof resolver.checkedHandle === 'function'
+        ? new Promise((ok) => {
+          const t = setTimeout(() => ok(null), nameMs);
+          t.unref?.();
+          Promise.resolve().then(() => resolver.checkedHandle(did)).catch(() => null).then((h) => { clearTimeout(t); ok(h); });
+        })
+        : Promise.resolve(null);
+      pdsNames.set(did, handle.then((h) => ({ name: sourceName(typeof h === 'string' && h ? `${h}'s PDS` : '') || host, kind: 'pds' })));
+    }
+    return pdsNames.get(did);
   }
   let log = null;   // made at the first piece request, so a renderer that asks for none (Places, Tracks) logs nothing
   const pieceLog = () => {
@@ -89,8 +116,9 @@ export function createAnswers({ given, post, begin = () => () => true, files, re
     try {
       const { pds } = await resolver.account(source.did);
       if (!alive()) return;
+      const pdsName = pdsSource(source.did, pds);   // looked up alongside the fetch
       const left = Math.min(limits.pieceMaxBytes, pieces.budget.left);
-      let buf;
+      let buf, from = 'PDS';
       if (mixed) {
         // Round A: the other source first, the PDS as fallback; the copy handed on has passed its CID check either way.
         const r = await mixedPiece({ cid: req.cid, other: mixed, maxBytes: left, now: mixed.now,
@@ -98,6 +126,7 @@ export function createAnswers({ given, post, begin = () => () => true, files, re
         pieceLog().add(req.cid, r);
         if (!r.buf) return send({ error: r.error });
         buf = r.buf;
+        from = r.source;
         pieces.budget.left -= buf.byteLength;
       } else {
         buf = await files.get(pds, source.did, req.cid, { left });
@@ -109,7 +138,9 @@ export function createAnswers({ given, post, begin = () => () => true, files, re
       // (a few milliseconds), then the signer's PLC history looked up after, in its own message, so a slow
       // plc.directory never holds a piece back.
       const sig = source.segment ? await readSignature(new Uint8Array(buf)) : null;
-      send({ bytes: buf }, [buf]);
+      const where = from === 'app' && otherSource ? otherSource : await pdsName;
+      if (!alive()) return;
+      send({ bytes: buf, source: { ...where } }, [buf]);
       if (sig) {
         const signed = await whoSigned(sig, given.value?.createdAt, { audit: resolver.plcAudit, handle: resolver.checkedHandle });
         if (alive()) post({ pieceSigned: req.cid, from: req.from, signed });
@@ -126,4 +157,11 @@ export function createAnswers({ given, post, begin = () => () => true, files, re
   }
 
   return { picture, piece, link, gets, gate, seen, pieces, links, pieceLog: () => log };   // null until the first piece (or without `other`)
+}
+
+/** A source's name as sent to Clips: plain text, at most 120 characters, no control characters; '' when unusable. */
+export function sourceName(name) {
+  if (typeof name !== 'string') return '';
+  const t = name.replace(/[\u0000-\u001f\u007f]/g, '').trim();
+  return t.length && t.length <= 120 ? t : '';
 }
